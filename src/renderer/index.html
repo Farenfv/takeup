@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; form-action 'none'; base-uri 'none'">
+    <meta name="viewport" content="width=device-width">
+    <title>Takeup</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Takeup</h1>
+      <button type="button" class="quiet" id="settings-open">Settings</button>
+    </header>
+
+    <main>
+      <section class="deck" aria-label="Save a video">
+        <div class="tape" id="tape">
+          <div class="tape-label">
+            <form id="link-form" novalidate>
+              <label for="link">Paste a link to a video or playlist</label>
+              <div class="link-row">
+                <input id="link" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…">
+                <button type="submit" id="link-go">Paste</button>
+              </div>
+            </form>
+            <div class="loaded" id="loaded" hidden>
+              <img id="loaded-picture" alt="" hidden>
+              <div class="loaded-words">
+                <h2 id="loaded-title" tabindex="-1"></h2>
+                <p id="loaded-detail"></p>
+              </div>
+              <button type="button" class="quiet" id="eject">Eject</button>
+            </div>
+            <div class="stripes" aria-hidden="true"><i></i><i></i><i></i></div>
+          </div>
+          <div class="tape-window" id="deck-reels" aria-hidden="true"></div>
+          <p class="tape-note" id="note" role="status"></p>
+        </div>
+
+        <div class="keys" id="keys">
+          <div class="key-set video">
+            <button type="button" class="key" id="save-video" disabled><span id="save-video-text">Save video</span></button>
+            <label>Quality <select id="quality"></select></label>
+          </div>
+          <div class="key-set audio">
+            <button type="button" class="key" id="save-audio" disabled><span id="save-audio-text">Save audio</span></button>
+            <label>Format
+              <select id="audio-format">
+                <option value="mp3">MP3</option>
+                <option value="m4a">M4A</option>
+                <option value="original">Original, no conversion</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="extras">
+          <label><input type="checkbox" id="compatible"> Works on older TVs and phones <small>(usually up to 1080p)</small></label>
+          <label><input type="checkbox" id="subtitles"> Add English subtitles to video</label>
+        </div>
+      </section>
+
+      <section class="shelf" aria-labelledby="shelf-title">
+        <div class="shelf-head">
+          <h2 id="shelf-title">Your shelf</h2>
+          <button type="button" class="quiet" id="clear" hidden>Clear finished</button>
+        </div>
+        <ol id="jobs"></ol>
+        <p id="shelf-empty">Saved videos and music line up here.</p>
+      </section>
+    </main>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <div class="setting">
+        <div><strong>Save to</strong><p id="folder"></p></div>
+        <button type="button" id="folder-change">Change folder</button>
+      </div>
+      <div class="setting">
+        <label for="simultaneous"><strong>Downloads at once</strong></label>
+        <select id="simultaneous"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+      </div>
+      <div class="setting">
+        <label for="firefox"><strong>Use my Firefox sign-in for YouTube</strong>
+          <p>Leave this off unless YouTube asks you to sign in. Heavy downloading while signed in can get your account restricted or banned.</p></label>
+        <input type="checkbox" id="firefox">
+      </div>
+      <p class="fine">Only save videos you own or have permission to keep.</p>
+      <form method="dialog"><button>Done</button></form>
+    </dialog>
+    <div id="toast" role="alert" hidden></div>
+    <script src="app.js"></script>
+  </body>
+</html>

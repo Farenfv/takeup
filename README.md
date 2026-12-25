@@ -1,0 +1,61 @@
+<img src="build/icon.png" width="96" alt="">
+
+# Takeup
+
+Save videos and music from a link. Takeup is a small tape deck for Windows: load a link, press a key, and watch the reels wind while it saves.
+
+![Takeup with a video loaded, ready to save as video or audio](docs/takeup.png)
+
+## Install
+
+1. Download `Takeup-Setup` from the [latest release](https://github.com/Farenfv/takeup/releases/latest).
+2. Open it. The installer isn't code-signed, so Windows may say it protected your PC. If you trust this project, choose **More info**, then **Run anyway**.
+3. The first time it opens, Takeup downloads the two tools it needs. This happens once.
+
+Takeup runs on 64-bit Windows 10 and 11.
+
+## What it does
+
+- Saves video at the best quality on offer, or a size you pick
+- Saves audio as MP3, M4A or the untouched original, with cover art where the site has it
+- Saves whole playlists, up to 500 videos at a time
+- Adds English subtitles, if you ask for them
+- Works with YouTube and [many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
+
+You can paste or drop a link anywhere in the window.
+
+## If YouTube limits you
+
+YouTube sometimes stops answering a connection that has asked for a lot of videos. No app can prevent that, but Takeup makes it less likely. It starts YouTube downloads a few seconds apart and doesn't ask for the same details twice. If YouTube asks for a break, Takeup waits and then carries on by itself.
+
+If YouTube keeps asking you to sign in, **Settings** can use the YouTube sign-in saved in Firefox. Leave it off unless you need it, because heavy downloading while signed in can get your account restricted or banned.
+
+## Privacy
+
+Takeup has no accounts, ads or tracking. It connects to the sites you save from, and to GitHub to fetch and update its tools. Your list of downloads stays on your computer.
+
+## Please use it fairly
+
+Only save videos you own or have permission to keep. YouTube's terms generally don't allow downloads without permission.
+
+## Build it yourself
+
+You need [Node.js](https://nodejs.org) 24 or newer.
+
+```
+npm ci
+npm start          # run the app
+npm test           # run the tests
+npm run check      # check types
+npm run installer  # build the installer into release/
+```
+
+`src/main` runs downloads and talks to Windows. `src/renderer` is the window, which is sandboxed and can only make the requests listed in `src/shared/types.ts`.
+
+## Credits
+
+Takeup is its own program, and it stands on [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org). It downloads both from the yt-dlp project's releases and checks them against the published checksums. [ytDownloader](https://github.com/aandrew-me/ytDownloader) was an inspiration.
+
+The typefaces are Anybody and Atkinson Hyperlegible Next, both under the SIL Open Font License. The screenshot shows *Big Buck Bunny*, © Blender Foundation, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Takeup is under the [MIT license](LICENSE).
