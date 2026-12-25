@@ -1,7 +1,7 @@
 {
   "name": "takeup",
   "productName": "Takeup",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Save videos and music from a link. A small tape deck for your desktop.",
   "author": "Farenfv",
   "license": "MIT",
@@ -35,7 +35,14 @@
       {
         "from": "vendor-tools",
         "to": "tools",
-        "filter": ["yt-dlp.exe", "*.txt", "ffmpeg/LICENSE.txt", "ffmpeg/bin/*.dll", "ffmpeg/bin/ffmpeg.exe", "ffmpeg/bin/ffprobe.exe"]
+        "filter": [
+          "yt-dlp.exe",
+          "*.txt",
+          "ffmpeg/LICENSE.txt",
+          "ffmpeg/bin/*.dll",
+          "ffmpeg/bin/ffmpeg.exe",
+          "ffmpeg/bin/ffprobe.exe"
+        ]
       }
     ],
     "electronLanguages": [

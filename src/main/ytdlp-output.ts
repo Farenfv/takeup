@@ -1,3 +1,4 @@
+import { browsers, type BrowserChoice } from "../shared/types.ts";
 import type { Lookup, VideoItem } from "../shared/types.ts";
 import { FILE_TAG, FINISHING_TAG, PROGRESS_TAG } from "./ytdlp-args.ts";
 
@@ -96,15 +97,21 @@ export function browserProblem(stderr: string): "protected" | "missing" | "locke
   return null;
 }
 
-export function explainError(stderr: string, signedIn = false): string {
+export function explainError(stderr: string, browser: BrowserChoice = "none"): string {
   if (isRateLimit(stderr)) return "This site is limiting downloads from your connection. Wait a while, then try again.";
+  const signedIn = browser !== "none";
+  const name = browsers[browser];
   const problem = signedIn ? browserProblem(stderr) : null;
-  if (problem === "protected") return "[B1] Windows protected the browser cookies. Try Firefox in Settings.";
-  if (problem === "missing") return "[B2] No sign-in profile found. Check the browser in Settings.";
-  if (problem === "locked") return "[B3] Browser cookies are locked. Close the browser fully and retry.";
+  if (problem === "protected") return browser === "firefox"
+    ? "[B1] Takeup couldn't read Firefox's sign-in. Restart Firefox, then try again."
+    : `[B1] Windows won't let Takeup read ${name}'s sign-in. Sign in to YouTube in Firefox, then switch to it.`;
+  if (problem === "missing") return `[B2] Takeup couldn't find a ${name} sign-in. Install ${name} and sign in to YouTube there, or pick another browser in Settings.`;
+  if (problem === "locked") return browser === "firefox"
+    ? "[B3] Firefox's sign-in is in use. Close Firefox, then try again."
+    : `[B3] ${name} locks its sign-in while it's open. Sign in to YouTube in Firefox and switch to it, or close ${name} fully and try again.`;
   if (needsVerification(stderr)) {
     return signedIn
-      ? "YouTube still needs verification. Open the video in your selected browser, complete any checks, then retry."
+      ? `YouTube still needs verification. Open the video in ${name}, sign in and complete any checks, then try again.`
       : "YouTube needs verification. Sign in to YouTube in your browser, then choose it in Takeup Settings and retry.";
   }
   const known = EXPLANATIONS.find(([pattern]) => pattern.test(stderr));

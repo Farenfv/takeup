@@ -88,7 +88,7 @@ test("errors are explained in plain words", () => {
   const verification = "ERROR: [youtube] abc: Sign in to confirm you’re not a bot";
   assert.ok(!isRateLimit(verification));
   assert.match(explainError(verification), /Settings/);
-  assert.match(explainError(verification, true), /complete any checks/);
+  assert.match(explainError(verification, "chrome"), /complete any checks/);
   assert.ok(isRateLimit("HTTP Error 429: Too Many Requests"));
   assert.ok(isRateLimit("This content isn't available, try again later"));
   assert.ok(!isRateLimit("ERROR: [youtube] abc: Private video"));
@@ -154,8 +154,9 @@ test("browser selection is restricted to YouTube and known browser names", () =>
     assert.ok(!lookupArgs("https://youtube.com.example.org/", options).includes("--cookies-from-browser"));
   }
   for (const bad of ["chrome:profile", "__proto__", "constructor", 1, null]) assert.equal(browserChoice(bad), "none");
-  assert.match(explainError("failed to decrypt with DPAPI", true), /Windows/);
-  assert.match(explainError("Could not copy Chrome cookie database", true), /Close/);
+  assert.match(explainError("failed to decrypt with DPAPI", "chrome"), /Windows.*Chrome.*Firefox/);
+  assert.match(explainError("Could not copy Chrome cookie database", "brave"), /Brave locks.*Firefox/);
+  assert.doesNotMatch(explainError("Could not copy Chrome cookie database", "firefox"), /switch/i);
 });
 
 test("verification gets bounded cookie-free fallbacks and rate limits get none", async () => {

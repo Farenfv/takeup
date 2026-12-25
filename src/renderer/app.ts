@@ -107,10 +107,25 @@ async function load(text: string): Promise<void> {
     get("loaded-title").focus();
   } else {
     say(answer.error, true);
+    if (/\[B[13]\]/.test(answer.error) && browser.value !== "firefox") offerFirefox();
     drawDeck();
     link.focus();
     link.select();
   }
+}
+
+/** Firefox is the one browser whose sign-in Windows lets other apps read while it's open. */
+function offerFirefox(): void {
+  const button = document.createElement("button");
+  button.id = "use-firefox";
+  button.type = "button";
+  button.textContent = "Switch to Firefox";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    showSettings(await api.setBrowser("firefox"));
+    await load(link.value);
+  });
+  note.append(" ", button);
 }
 
 function eject(): void {

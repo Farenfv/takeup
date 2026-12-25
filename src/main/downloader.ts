@@ -49,7 +49,7 @@ class StreamDenied extends Error {}
 const signedIn = (tools: ToolPaths) => !!tools.browser && tools.browser !== "none";
 
 export function failure(stderr: string, tools: ToolPaths): Error {
-  const message = explainError(stderr, signedIn(tools));
+  const message = explainError(stderr, tools.browser);
   if (isRateLimit(stderr)) return new RateLimited(message);
   if (signedIn(tools) && browserProblem(stderr)) return new BrowserUnavailable(message);
   if (needsVerification(stderr)) return new VerificationRequired(message);
@@ -77,7 +77,8 @@ export async function withPublicFallback<T>(url: string, tools: ToolPaths, attem
       if (!(error instanceof VerificationRequired)) throw error;
     }
   }
-  if (browserError) throw new Error("Public playback needs verification. " + browserError.message);
+  if (browserError instanceof BrowserUnavailable) throw new Error("YouTube wants you to sign in. " + browserError.message);
+  if (browserError) throw browserError;
   throw new VerificationRequired("[Y1] YouTube requires verification on this connection. Choose a signed-in browser in Settings.");
 }
 
