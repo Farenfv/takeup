@@ -1,0 +1,68 @@
+{
+  "name": "takeup",
+  "productName": "Takeup",
+  "version": "1.0.0",
+  "description": "Save videos and music from a link. A small tape deck for your desktop.",
+  "author": "Farenfv",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.cjs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Farenfv/takeup.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "check": "tsc --noEmit",
+    "test": "node --test \"tests/*.test.ts\"",
+    "installer": "npm run build && electron-builder --win nsis --publish never"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "build": {
+    "appId": "io.github.farenfv.takeup",
+    "productName": "Takeup",
+    "copyright": "Copyright (c) 2026 Farenfv",
+    "files": [
+      "dist/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Takeup-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/anybody": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}
