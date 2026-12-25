@@ -1,3 +1,5 @@
+import { browsers, browserChoice } from "../src/shared/types.ts";
+import { failure, withPublicFallback } from "../src/main/downloader.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findLink, formatDuration, formatSpeed, reelRadius } from "../src/shared/format.ts";
@@ -128,7 +130,7 @@ test("tape is never lost between the two reels", () => {
 
 test("the browser sign-in is only used when asked for", () => {
   assert.ok(!lookupArgs("https://x.test/v", tools).includes("--cookies-from-browser"));
-  assert.equal(after(lookupArgs("https://x.test/v", { ...tools, firefoxSignIn: true }), "--cookies-from-browser"), "firefox");
+  assert.equal(after(lookupArgs("https://youtu.be/example", { ...tools, browser: "firefox" }), "--cookies-from-browser"), "firefox");
 });
 
 test("public YouTube links include embedded playback for lookups and direct saves", () => {
@@ -136,7 +138,43 @@ test("public YouTube links include embedded playback for lookups and direct save
   for (const args of [lookupArgs(url, tools), saveArgs({ url }, video, "out", tools)]) {
     assert.equal(after(args, "--extractor-args"), "youtube:player_client=default,web_embedded");
   }
-  assert.ok(!lookupArgs(url, { ...tools, firefoxSignIn: true }).includes("--extractor-args"));
+  assert.ok(!lookupArgs(url, { ...tools, browser: "firefox" }).includes("--extractor-args"));
   assert.ok(!lookupArgs("https://youtube.com.example.org/v", tools).includes("--extractor-args"));
   assert.ok(!saveArgs({ infoFile: "a.json" }, video, "out", tools).includes("--extractor-args"));
+});
+
+test("browser selection is restricted to YouTube and known browser names", () => {
+  const url = "https://www.youtube.com/watch?v=example";
+  for (const name of Object.keys(browsers)) {
+    const options = { ...tools, browser: browserChoice(name) };
+    for (const args of [lookupArgs(url, options), saveArgs({ url }, video, "out", options)]) {
+      if (name === "none") assert.ok(!args.includes("--cookies-from-browser"));
+      else assert.equal(after(args, "--cookies-from-browser"), name);
+    }
+    assert.ok(!lookupArgs("https://youtube.com.example.org/", options).includes("--cookies-from-browser"));
+  }
+  for (const bad of ["chrome:profile", "__proto__", "constructor", 1, null]) assert.equal(browserChoice(bad), "none");
+  assert.match(explainError("failed to decrypt with DPAPI", true), /Windows/);
+  assert.match(explainError("Could not copy Chrome cookie database", true), /Close/);
+});
+
+test("verification gets exactly one cookie-free fallback and rate limits get none", async () => {
+  const url = "https://youtu.be/example";
+  const verification = "Sign in to confirm you're not a bot";
+  const attempts: string[][] = [];
+  await assert.rejects(withPublicFallback(url, tools, async options => {
+    attempts.push(lookupArgs(url, options));
+    throw failure(verification, options);
+  }), /verification/);
+  assert.equal(attempts.length, 2);
+  assert.ok(attempts[1]!.includes("youtube:player_client=android_vr"));
+  assert.ok(attempts.every(args => !args.includes("--cookies-from-browser")));
+  for (const [link, browser, problem] of [[url, "none", "HTTP Error 429"], [url, "chrome", verification], ["https://example.org", "none", verification]] as const) {
+    let calls = 0;
+    await assert.rejects(withPublicFallback(link, { ...tools, browser }, async opts => {
+      calls++;
+      throw failure(problem, opts);
+    }));
+    assert.equal(calls, 1);
+  }
 });

@@ -73,7 +73,6 @@ export function isRateLimit(stderr: string): boolean {
 }
 
 const EXPLANATIONS: [RegExp, string][] = [
-  [/could not (find|copy).*(cookie|firefox)|cookies? database/i, "Takeup couldn't read your Firefox sign-in. Sign in to YouTube in a normal Firefox window, or turn this off in Settings."],
   [/confirm your age|age.restricted/i, "This video is age-restricted, so it can't be saved without signing in."],
   [/private video/i, "This video is private."],
   [/members.only|join this channel/i, "This video is for channel members only."],
@@ -86,12 +85,22 @@ const EXPLANATIONS: [RegExp, string][] = [
   [/HTTP Error 403/i, "The site refused the download. Restart Takeup to get the latest fixes, then try again."],
 ];
 
+export function needsVerification(stderr: string): boolean {
+  return /confirm you.{1,3}re not a bot/i.test(stderr);
+}
+
 export function explainError(stderr: string, signedIn = false): string {
   if (isRateLimit(stderr)) return "This site is limiting downloads from your connection. Wait a while, then try again.";
-  if (/confirm you.{1,3}re not a bot/i.test(stderr)) {
+  if (signedIn && /DPAPI|failed to decrypt|app.bound|NoneType.*decode/i.test(stderr)) {
+    return "Windows protected this browser’s cookies. Choose No browser cookies or Firefox in Settings.";
+  }
+  if (signedIn && /could not (find|copy).*cookie|cookies? database|database is locked/i.test(stderr)) {
+    return "Couldn’t read the selected browser’s cookies. Close it fully and retry, or change YouTube sign-in in Settings.";
+  }
+  if (needsVerification(stderr)) {
     return signedIn
-      ? "YouTube still needs verification. Open the video in Firefox, complete any checks, then retry."
-      : "YouTube needs verification. Sign in to YouTube in Firefox, then enable Firefox sign-in in Takeup Settings and retry.";
+      ? "YouTube still needs verification. Open the video in your selected browser, complete any checks, then retry."
+      : "YouTube needs verification. Sign in to YouTube in your browser, then choose it in Takeup Settings and retry.";
   }
   const known = EXPLANATIONS.find(([pattern]) => pattern.test(stderr));
   if (known) return known[1];

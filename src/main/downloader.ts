@@ -3,10 +3,10 @@ import { access, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Job, Lookup } from "../shared/types.ts";
-import { RateLimited } from "./pacer.ts";
+import { isYouTube, RateLimited } from "./pacer.ts";
 import type { Running } from "./queue.ts";
 import { lookupArgs, saveArgs, type ToolPaths } from "./ytdlp-args.ts";
-import { explainError, isRateLimit, parseLine, parseLookup, type OutputEvent } from "./ytdlp-output.ts";
+import { explainError, isRateLimit, needsVerification, parseLine, parseLookup, type OutputEvent } from "./ytdlp-output.ts";
 
 /**
  * What recent lookups learned, so saving doesn't ask the site the same question again.
@@ -42,7 +42,26 @@ function killTree(child: ChildProcess): void {
   else child.kill("SIGKILL");
 }
 
-const failure = (stderr: string, tools: ToolPaths): Error => new (isRateLimit(stderr) ? RateLimited : Error)(explainError(stderr, tools.firefoxSignIn));
+class VerificationRequired extends Error {}
+
+const signedIn = (tools: ToolPaths) => !!tools.browser && tools.browser !== "none";
+
+export function failure(stderr: string, tools: ToolPaths): Error {
+  const message = explainError(stderr, signedIn(tools));
+  if (isRateLimit(stderr)) return new RateLimited(message);
+  if (needsVerification(stderr)) return new VerificationRequired(message);
+  return new Error(message);
+}
+
+// One additional public player attempt for verification only. Never loop on a 429.
+export async function withPublicFallback<T>(url: string, tools: ToolPaths, attempt: (options: ToolPaths) => Promise<T>): Promise<T> {
+  try {
+    return await attempt(tools);
+  } catch (error) {
+    if (!(error instanceof VerificationRequired) || signedIn(tools) || !isYouTube(url) || tools.alternatePlayer) throw error;
+    return attempt({ ...tools, alternatePlayer: true });
+  }
+}
 
 function exitCode(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve, reject) => {
@@ -52,8 +71,13 @@ function exitCode(child: ChildProcess): Promise<number | null> {
 }
 
 export async function lookup(url: string, tools: ToolPaths, signal: AbortSignal): Promise<Lookup> {
-  const known = tools.firefoxSignIn ? null : recall(url);
+  const known = signedIn(tools) ? null : recall(url);
   if (known) return parseLookup(known, url);
+  return withPublicFallback(url, tools, (options) => readLink(url, options, signal));
+}
+
+async function readLink(url: string, tools: ToolPaths, signal: AbortSignal): Promise<Lookup> {
+  signal.throwIfAborted();
   const child = start(tools, lookupArgs(url, tools));
   const onAbort = () => killTree(child);
   signal.addEventListener("abort", onAbort, { once: true });
@@ -67,7 +91,7 @@ export async function lookup(url: string, tools: ToolPaths, signal: AbortSignal)
     if (code !== 0) throw failure(errors, tools);
     const json = Buffer.concat(out).toString("utf8");
     const found = parseLookup(json, url);
-    if (found.type === "single" && !tools.firefoxSignIn) {
+    if (found.type === "single" && !signedIn(tools)) {
       remember(found.item.url, json);
       if (url !== found.item.url) remember(url, json);
     }
@@ -100,26 +124,29 @@ export function save(job: Job, folder: string, getTools: () => Promise<ToolPaths
     try {
       const tools = await getTools();
       await mkdir(workspace, { recursive: true });
-      const known = tools.firefoxSignIn ? null : recall(job.item.url);
+      const known = signedIn(tools) ? null : recall(job.item.url);
       const infoFile = path.join(workspace, "lookup.info.json");
       if (known) await writeFile(infoFile, known);
-      if (stopped) throw new Error("Stopped");
-      child = start(tools, saveArgs(known ? { infoFile } : { url: job.item.url }, job.choice, workspace, tools));
-      let errors = "";
-      let file: string | null = null;
-      child.stderr?.on("data", (chunk: Buffer) => { errors += chunk.toString("utf8"); });
-      const lines = createInterface({ input: child.stdout! });
-      lines.on("line", (line) => {
-        const event = parseLine(line);
-        if (event?.type === "file") file = event.path;
-        if (event) onEvent(event);
-      });
-      const code = await exitCode(child);
-      if (stopped) throw new Error("Stopped");
-      if (code !== 0 || !file) throw failure(errors, tools);
-      const target = await freePath(folder, path.basename(file));
-      await rename(path.join(workspace, path.basename(file)), target);
-      return target;
+      const attempt = async (tools: ToolPaths) => {
+        if (stopped) throw new Error("Stopped");
+        child = start(tools, saveArgs(known ? { infoFile } : { url: job.item.url }, job.choice, workspace, tools));
+        let errors = "";
+        let file: string | null = null;
+        child.stderr?.on("data", (chunk: Buffer) => { errors += chunk.toString("utf8"); });
+        const lines = createInterface({ input: child.stdout! });
+        lines.on("line", (line) => {
+          const event = parseLine(line);
+          if (event?.type === "file") file = event.path;
+          if (event) onEvent(event);
+        });
+        const code = await exitCode(child);
+        if (stopped) throw new Error("Stopped");
+        if (code !== 0 || !file) throw failure(errors, tools);
+        const target = await freePath(folder, path.basename(file));
+        await rename(path.join(workspace, path.basename(file)), target);
+        return target;
+      };
+      return await (known ? attempt(tools) : withPublicFallback(job.item.url, tools, attempt));
     } finally {
       await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     }

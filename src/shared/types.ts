@@ -41,11 +41,20 @@ export interface Job {
   resumeAt: number | null;
 }
 
+export const browsers = {
+  none: "No browser cookies", chrome: "Chrome", edge: "Edge", firefox: "Firefox",
+  brave: "Brave", chromium: "Chromium", opera: "Opera", vivaldi: "Vivaldi", whale: "Whale",
+} as const;
+export type BrowserChoice = keyof typeof browsers;
+
+export function browserChoice(value: unknown): BrowserChoice {
+  return typeof value === "string" && Object.hasOwn(browsers, value) ? value as BrowserChoice : "none";
+}
+
 export interface Settings {
   folder: string;
   simultaneous: number;
-  /** Use the YouTube sign-in saved in Firefox. */
-  firefoxSignIn: boolean;
+  browser: BrowserChoice;
 }
 
 export type SetupStatus =
@@ -72,7 +81,7 @@ export interface TakeupApi {
   getSettings(): Promise<Settings>;
   chooseFolder(): Promise<Settings>;
   setSimultaneous(count: number): Promise<Settings>;
-  setFirefoxSignIn(on: boolean): Promise<Settings>;
+  setBrowser(browser: BrowserChoice): Promise<Settings>;
   onJobs(listener: (jobs: Job[]) => void): void;
   onSetup(listener: (status: SetupStatus) => void): void;
 }

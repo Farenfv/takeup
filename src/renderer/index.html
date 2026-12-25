@@ -81,10 +81,11 @@
         <select id="simultaneous"><option>1</option><option>2</option><option>3</option><option>4</option></select>
       </div>
       <div class="setting">
-        <label for="firefox"><strong>Use my Firefox sign-in for YouTube</strong>
-          <p>Leave this off unless YouTube asks you to sign in. Heavy downloading while signed in can get your account restricted or banned.</p></label>
-        <input type="checkbox" id="firefox">
+        <label for="browser"><strong>YouTube sign-in</strong>
+          <p>Choose a browser only if needed. Takeup will ask yt-dlp to read its cookies for YouTube links. Heavy use can put your account at risk.</p></label>
+        <select id="browser"></select>
       </div>
+      <p class="fine">Chrome and other browsers may block access on Windows. Try Firefox if needed.</p>
       <p class="fine">Only save videos you own or have permission to keep.</p>
       <form method="dialog"><button>Done</button></form>
     </dialog>

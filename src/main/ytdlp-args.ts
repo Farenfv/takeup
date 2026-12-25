@@ -1,5 +1,5 @@
 import { isYouTube } from "./pacer.ts";
-import type { SaveChoice } from "../shared/types.ts";
+import { browserChoice, type BrowserChoice, type SaveChoice } from "../shared/types.ts";
 
 export const PROGRESS_TAG = "@@progress";
 export const FINISHING_TAG = "@@finishing";
@@ -10,17 +10,17 @@ export interface ToolPaths {
   ffmpegDir: string;
   /** A Node-compatible program. yt-dlp needs one to read YouTube's player. */
   node: string;
-  /** Borrow the sign-in saved in Firefox. */
-  firefoxSignIn?: boolean;
+  browser?: BrowserChoice;
+  alternatePlayer?: boolean;
 }
 
 function common(tools: ToolPaths, url?: string): string[] {
-  // Include public embedded playback in the same extraction. Keep signed-in
-  // sessions on yt-dlp's cookie-aware defaults.
-  const embedded = url && isYouTube(url) && !tools.firefoxSignIn
-    ? ["--extractor-args", "youtube:player_client=default,web_embedded"]
-    : [];
-  return ["--ignore-config", "--encoding", "utf-8", "--no-warnings", ...embedded, "--js-runtimes", `node:${tools.node}`, ...(tools.firefoxSignIn ? ["--cookies-from-browser", "firefox"] : [])];
+  const args = ["--ignore-config", "--encoding", "utf-8", "--no-warnings", "--js-runtimes", `node:${tools.node}`];
+  if (!url || !isYouTube(url)) return args;
+  const browser = browserChoice(tools.browser);
+  if (browser !== "none") return [...args, "--cookies-from-browser", browser];
+  const clients = tools.alternatePlayer ? "android_vr" : "default,web_embedded";
+  return [...args, "--extractor-args", `youtube:player_client=${clients}`];
 }
 
 export function lookupArgs(url: string, tools: ToolPaths): string[] {

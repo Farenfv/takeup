@@ -30,7 +30,9 @@ For public links, Takeup checks YouTube’s embedded player alongside the usual 
 
 YouTube sometimes stops answering a connection that has asked for a lot of videos. No app can prevent that, but Takeup makes it less likely. It starts YouTube downloads a few seconds apart and doesn't ask for the same details twice. If YouTube asks for a break, Takeup waits and then carries on by itself.
 
-If YouTube keeps asking you to sign in, **Settings** can use the YouTube sign-in saved in Firefox. Leave it off unless you need it, because heavy downloading while signed in can get your account restricted or banned.
+**Settings → YouTube sign-in** defaults to **No browser cookies** on new installs. If YouTube asks for verification, Takeup tries one more public player automatically. Quality may be lower and some links still require verification.
+
+You can choose Chrome, Edge, Firefox, Brave, Chromium, Opera, Vivaldi or Whale. This lets yt-dlp read the selected browser’s cookie database for YouTube requests. Takeup saves the browser choice, not a cookie export. Windows may lock or encrypt browser cookies. If closing the browser does not help, try Firefox or switch back to No browser cookies. Heavy downloading while signed in can put your account at risk. Existing Firefox opt-ins carry over.
 
 ## Privacy
 

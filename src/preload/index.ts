@@ -11,7 +11,7 @@ const api = {
   clearFinished: ask("clearFinished"), play: ask("play"), reveal: ask("reveal"), readClipboard: ask("readClipboard"),
   getJobs: ask("getJobs"), getSetup: ask("getSetup"), retrySetup: ask("retrySetup"), getSettings: ask("getSettings"),
   chooseFolder: ask("chooseFolder"), setSimultaneous: ask("setSimultaneous"),
-  setFirefoxSignIn: ask("setFirefoxSignIn"),
+  setBrowser: ask("setBrowser"),
   onJobs: listen("jobs"), onSetup: listen("setup"),
 } as TakeupApi;
 

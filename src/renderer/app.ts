@@ -1,4 +1,5 @@
 import { findLink, formatDuration } from "../shared/format.ts";
+import { browsers, browserChoice } from "../shared/types.ts";
 import type { Job, Kind, Lookup, SaveChoice, Settings, SetupStatus, TakeupApi } from "../shared/types.ts";
 import { Reels } from "./reels.ts";
 import { Shelf } from "./shelf.ts";
@@ -206,17 +207,20 @@ get("clear").addEventListener("click", () => void api.clearFinished());
 
 // Settings
 
+const browser = get<HTMLSelectElement>("browser");
+for (const [value, label] of Object.entries(browsers)) browser.add(new Option(label, value));
+
 function showSettings(settings: Settings): void {
   get("folder").textContent = settings.folder;
   get<HTMLSelectElement>("simultaneous").value = String(settings.simultaneous);
-  get<HTMLInputElement>("firefox").checked = settings.firefoxSignIn;
+  browser.value = settings.browser;
 }
 get("settings-open").addEventListener("click", () => settingsDialog.showModal());
 get("folder-change").addEventListener("click", async () => showSettings(await api.chooseFolder()));
 get<HTMLSelectElement>("simultaneous").addEventListener("change", async (event) =>
   showSettings(await api.setSimultaneous(Number((event.target as HTMLSelectElement).value))));
-get("firefox").addEventListener("change", async (event) =>
-  showSettings(await api.setFirefoxSignIn((event.target as HTMLInputElement).checked)));
+browser.addEventListener("change", async () =>
+  showSettings(await api.setBrowser(browserChoice(browser.value))));
 
 api.onJobs(showJobs);
 api.onSetup(showSetup);

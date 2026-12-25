@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, session, shell } from "electron";
 import { access } from "node:fs/promises";
 import path from "node:path";
+import { browserChoice } from "../shared/types.ts";
 import type { Job, Result, Settings, SetupStatus } from "../shared/types.ts";
 import { lookup, save, sweepWorkspaces } from "./downloader.ts";
 import { isYouTube, Pacer, RateLimited } from "./pacer.ts";
@@ -22,7 +23,12 @@ function main(): void {
   const data = app.getPath("userData");
   const settingsFile = new JsonFile<Partial<Settings>>(path.join(data, "takeup-settings.json"));
   const jobsFile = new JsonFile<Job[]>(path.join(data, "takeup-shelf.json"));
-  const settings: Settings = { folder: app.getPath("downloads"), simultaneous: 2, firefoxSignIn: false, ...settingsFile.read({}) };
+  const saved: Partial<Settings> & { firefoxSignIn?: boolean } = settingsFile.read({});
+  const settings: Settings = {
+    folder: saved.folder ?? app.getPath("downloads"),
+    simultaneous: saved.simultaneous ?? 2,
+    browser: browserChoice(saved.browser ?? (saved.firefoxSignIn === true ? "firefox" : "none")),
+  };
 
   let window: BrowserWindow | null = null;
   const send = (channel: string, value: unknown) => {
@@ -45,7 +51,7 @@ function main(): void {
   };
   const getTools = async (url: string): Promise<ToolPaths> => {
     const ready = await tools.catch(() => { throw new Error("Takeup isn't set up yet. Finish setup, then try again."); });
-    return { ...ready, firefoxSignIn: settings.firefoxSignIn && isYouTube(url) };
+    return { ...ready, browser: isYouTube(url) ? settings.browser : "none" };
   };
   startSetup();
 
@@ -148,8 +154,8 @@ function main(): void {
     return settings;
   });
 
-  handle("setFirefoxSignIn", (on) => {
-    settings.firefoxSignIn = on === true;
+  handle("setBrowser", (value) => {
+    settings.browser = browserChoice(value);
     settingsFile.write(settings);
     return settings;
   });
