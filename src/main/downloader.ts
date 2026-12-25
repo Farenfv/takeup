@@ -6,7 +6,7 @@ import type { Job, Lookup } from "../shared/types.ts";
 import { isYouTube, RateLimited } from "./pacer.ts";
 import type { Running } from "./queue.ts";
 import { lookupArgs, saveArgs, type ToolPaths } from "./ytdlp-args.ts";
-import { explainError, isRateLimit, needsVerification, parseLine, parseLookup, type OutputEvent } from "./ytdlp-output.ts";
+import { browserProblem, explainError, isRateLimit, needsVerification, parseLine, parseLookup, type OutputEvent } from "./ytdlp-output.ts";
 
 /**
  * What recent lookups learned, so saving doesn't ask the site the same question again.
@@ -43,24 +43,42 @@ function killTree(child: ChildProcess): void {
 }
 
 class VerificationRequired extends Error {}
+class BrowserUnavailable extends Error {}
+class StreamDenied extends Error {}
 
 const signedIn = (tools: ToolPaths) => !!tools.browser && tools.browser !== "none";
 
 export function failure(stderr: string, tools: ToolPaths): Error {
   const message = explainError(stderr, signedIn(tools));
   if (isRateLimit(stderr)) return new RateLimited(message);
+  if (signedIn(tools) && browserProblem(stderr)) return new BrowserUnavailable(message);
   if (needsVerification(stderr)) return new VerificationRequired(message);
+  if (/HTTP Error 403/i.test(stderr)) return new StreamDenied(message);
   return new Error(message);
 }
 
-// One additional public player attempt for verification only. Never loop on a 429.
+// Try a selected browser once. A public retry never inherits a browser profile.
 export async function withPublicFallback<T>(url: string, tools: ToolPaths, attempt: (options: ToolPaths) => Promise<T>): Promise<T> {
-  try {
-    return await attempt(tools);
-  } catch (error) {
-    if (!(error instanceof VerificationRequired) || signedIn(tools) || !isYouTube(url) || tools.alternatePlayer) throw error;
-    return attempt({ ...tools, alternatePlayer: true });
+  if (!isYouTube(url) || tools.publicPlayer) return attempt(tools);
+  let browserError: Error | undefined;
+  if (signedIn(tools)) {
+    try {
+      return await attempt(tools);
+    } catch (error) {
+      if (!(error instanceof BrowserUnavailable || error instanceof VerificationRequired)) throw error;
+      browserError = error;
+    }
   }
+  for (const publicPlayer of [undefined, "android_vr", "web_embedded,web_safari"] as const) {
+    try {
+      return await attempt({ ...tools, browser: "none", publicPlayer });
+    } catch (error) {
+      // Stop immediately on rate limits, cancellation, private videos or network errors.
+      if (!(error instanceof VerificationRequired)) throw error;
+    }
+  }
+  if (browserError) throw new Error("Public playback needs verification. " + browserError.message);
+  throw new VerificationRequired("[Y1] YouTube requires verification on this connection. Choose a signed-in browser in Settings.");
 }
 
 function exitCode(child: ChildProcess): Promise<number | null> {
@@ -124,12 +142,12 @@ export function save(job: Job, folder: string, getTools: () => Promise<ToolPaths
     try {
       const tools = await getTools();
       await mkdir(workspace, { recursive: true });
-      const known = signedIn(tools) ? null : recall(job.item.url);
+      const known = recall(job.item.url);
       const infoFile = path.join(workspace, "lookup.info.json");
       if (known) await writeFile(infoFile, known);
-      const attempt = async (tools: ToolPaths) => {
+      const attempt = async (tools: ToolPaths, cached = false) => {
         if (stopped) throw new Error("Stopped");
-        child = start(tools, saveArgs(known ? { infoFile } : { url: job.item.url }, job.choice, workspace, tools));
+        child = start(tools, saveArgs(cached ? { infoFile } : { url: job.item.url }, job.choice, workspace, tools));
         let errors = "";
         let file: string | null = null;
         child.stderr?.on("data", (chunk: Buffer) => { errors += chunk.toString("utf8"); });
@@ -146,7 +164,16 @@ export function save(job: Job, folder: string, getTools: () => Promise<ToolPaths
         await rename(path.join(workspace, path.basename(file)), target);
         return target;
       };
-      return await (known ? attempt(tools) : withPublicFallback(job.item.url, tools, attempt));
+      if (known) {
+        try {
+          return await attempt({ ...tools, browser: "none" }, true);
+        } catch (error) {
+          if (!isYouTube(job.item.url) || !(error instanceof StreamDenied || error instanceof VerificationRequired)) throw error;
+          // A stale signed media URL must not force every retry back to the same file.
+          for (const [key, entry] of recent) if (entry.json === known) recent.delete(key);
+        }
+      }
+      return await withPublicFallback(job.item.url, tools, attempt);
     } finally {
       await rm(workspace, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
     }

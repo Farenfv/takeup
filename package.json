@@ -1,7 +1,7 @@
 {
   "name": "takeup",
   "productName": "Takeup",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Save videos and music from a link. A small tape deck for your desktop.",
   "author": "Farenfv",
   "license": "MIT",
@@ -17,7 +17,7 @@
     "start": "npm run build && electron .",
     "check": "tsc --noEmit",
     "test": "node --test \"tests/*.test.ts\"",
-    "installer": "npm run build && electron-builder --win nsis --publish never"
+    "installer": "npm run build && node scripts/bundle-tools.mjs && electron-builder --win nsis --publish never && node scripts/check-package.mjs"
   },
   "engines": {
     "node": ">=24"
@@ -30,6 +30,13 @@
       "dist/**/*",
       "package.json",
       "LICENSE"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor-tools",
+        "to": "tools",
+        "filter": ["yt-dlp.exe", "*.txt", "ffmpeg/LICENSE.txt", "ffmpeg/bin/*.dll", "ffmpeg/bin/ffmpeg.exe", "ffmpeg/bin/ffprobe.exe"]
+      }
     ],
     "electronLanguages": [
       "en-US"

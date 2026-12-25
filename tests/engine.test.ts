@@ -158,7 +158,7 @@ test("browser selection is restricted to YouTube and known browser names", () =>
   assert.match(explainError("Could not copy Chrome cookie database", true), /Close/);
 });
 
-test("verification gets exactly one cookie-free fallback and rate limits get none", async () => {
+test("verification gets bounded cookie-free fallbacks and rate limits get none", async () => {
   const url = "https://youtu.be/example";
   const verification = "Sign in to confirm you're not a bot";
   const attempts: string[][] = [];
@@ -166,10 +166,11 @@ test("verification gets exactly one cookie-free fallback and rate limits get non
     attempts.push(lookupArgs(url, options));
     throw failure(verification, options);
   }), /verification/);
-  assert.equal(attempts.length, 2);
+  assert.equal(attempts.length, 3);
+  assert.ok(attempts[2]!.includes("youtube:player_client=web_embedded,web_safari"));
   assert.ok(attempts[1]!.includes("youtube:player_client=android_vr"));
   assert.ok(attempts.every(args => !args.includes("--cookies-from-browser")));
-  for (const [link, browser, problem] of [[url, "none", "HTTP Error 429"], [url, "chrome", verification], ["https://example.org", "none", verification]] as const) {
+  for (const [link, browser, problem] of [[url, "none", "HTTP Error 429"], [url, "chrome", "HTTP Error 429"], ["https://example.org", "none", verification]] as const) {
     let calls = 0;
     await assert.rejects(withPublicFallback(link, { ...tools, browser }, async opts => {
       calls++;
@@ -177,4 +178,27 @@ test("verification gets exactly one cookie-free fallback and rate limits get non
     }));
     assert.equal(calls, 1);
   }
+});
+
+test("locked, missing and protected profiles recover without touching another browser", async () => {
+  for (const reason of ["Could not copy Chrome cookie database", "could not find firefox cookies database", "failed to decrypt with DPAPI", "confirm you’re not a bot"]) {
+    const url = "https://youtu.be/example";
+    const calls: string[][] = [];
+    const result = await withPublicFallback(url, { ...tools, browser: "chrome" }, async options => {
+      calls.push(lookupArgs(url, options));
+      if (calls.length === 1) throw failure(reason, options);
+      if (calls.length === 2) throw failure("confirm you’re not a bot", options);
+      return "ok";
+    });
+    assert.equal(result, "ok");
+    assert.equal(after(calls[0]!, "--cookies-from-browser"), "chrome");
+    assert.equal(calls.length, 3);
+    assert.ok(calls.slice(1).every(args => !args.includes("--cookies-from-browser")));
+  }
+});
+
+test("combined failure gives a safe diagnostic and never prints a profile path", async () => {
+  await assert.rejects(withPublicFallback("https://youtu.be/example", { ...tools, browser: "edge" }, async options => {
+    throw failure(options.browser === "edge" ? "Could not copy cookie database /secret" : "confirm you're not a bot", options);
+  }), (error: Error) => error.message.includes("[B3]") && !error.message.includes("secret"));
 });

@@ -35,7 +35,7 @@ function main(): void {
     if (window && !window.isDestroyed()) window.webContents.send(channel, value);
   };
 
-  // Tools: fetched on first run, then kept up to date.
+  // Installed copies work offline. Development builds fetch tools on demand.
   let setup: SetupStatus = { state: "working", message: "Starting up", progress: null };
   let tools: Promise<ToolPaths>;
   const report = (status: SetupStatus) => {
@@ -43,10 +43,14 @@ function main(): void {
     send("setup", status);
   };
   const startSetup = () => {
-    tools = prepareTools({ bin: path.join(data, "tools"), node: process.execPath, fetch: (url) => net.fetch(url), report });
+    tools = prepareTools({
+      bin: path.join(data, "tools"),
+      bundled: app.isPackaged ? path.join(process.resourcesPath, "tools") : undefined,
+      node: process.execPath, fetch: (url) => net.fetch(url), report,
+    });
     tools.catch((error: unknown) => {
       console.error("Setup failed:", error);
-      report({ state: "failed", message: "Takeup couldn't download the tools it needs. Check your internet, then try again." });
+      report({ state: "failed", message: "Takeup couldn't start its tools. Retry setup or reinstall Takeup if files are missing." });
     });
   };
   const getTools = async (url: string): Promise<ToolPaths> => {

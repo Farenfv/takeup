@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { SetupStatus } from "../shared/types.ts";
@@ -93,15 +93,40 @@ async function updateYtdlp(ytdlp: string, stamp: string): Promise<void> {
   const last = Number(await readFile(stamp, "utf8").catch(() => "0"));
   if (Date.now() - last < DAY) return;
   try {
-    await run(ytdlp, ["--ignore-config", "--update"], { windowsHide: true, timeout: 60_000 });
+    await run(ytdlp, ["--ignore-config", "--update"], { windowsHide: true, timeout: 12_000 });
     await writeFile(stamp, String(Date.now()));
   } catch (error) {
     console.warn("Could not update yt-dlp; using the current copy.", error);
   }
 }
 
-export async function prepareTools(options: { bin: string; node: string; fetch: Fetch; report: Report }): Promise<ToolPaths> {
+export async function prepareTools(options: { bin: string; bundled?: string; node: string; fetch: Fetch; report: Report }): Promise<ToolPaths> {
   const { bin, node, fetch, report } = options;
+  const bundled = options.bundled;
+  if (bundled) {
+    report({ state: "working", message: "Checking installed tools", progress: null });
+    const version = (await readFile(path.join(bundled, "version.txt"), "utf8")).trim();
+    if (!/^\d{4}\.\d{2}\.\d{2}(?:\.\d+)*$/.test(version)) throw new Error("Invalid tool version");
+    const writable = path.join(bin, version);
+    await mkdir(writable, { recursive: true });
+    const ytdlp = path.join(writable, "yt-dlp.exe");
+    const stamp = path.join(writable, "last-update");
+    const probe = (file: string, args: string[]) => run(file, args, { windowsHide: true, timeout: 15000 });
+    const checkDownloader = () => probe(ytdlp, ["--ignore-config", "--version"]);
+    // Keep updates outside Program Files. Restore a missing or broken copy locally.
+    if (await exists(ytdlp)) {
+      await updateYtdlp(ytdlp, stamp);
+    }
+    if (!(await checkDownloader().then(() => true, () => false))) {
+      await copyFile(path.join(bundled, "yt-dlp.exe"), ytdlp);
+      await checkDownloader();
+      await writeFile(stamp, String(Date.now()));
+    }
+    const ffmpegDir = path.join(bundled, "ffmpeg", "bin");
+    await Promise.all(["ffmpeg.exe", "ffprobe.exe"].map(name => probe(path.join(ffmpegDir, name), ["-version"])));
+    report({ state: "ready" });
+    return { ytdlp, ffmpegDir, node };
+  }
   const ytdlp = path.join(bin, "yt-dlp.exe");
   const ffmpeg = path.join(bin, "ffmpeg");
   const ffmpegDir = path.join(ffmpeg, "bin");

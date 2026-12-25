@@ -89,14 +89,19 @@ export function needsVerification(stderr: string): boolean {
   return /confirm you.{1,3}re not a bot/i.test(stderr);
 }
 
+export function browserProblem(stderr: string): "protected" | "missing" | "locked" | null {
+  if (/DPAPI|failed to decrypt|app.bound|NoneType.*decode/i.test(stderr)) return "protected";
+  if (/could not find.*cookie|no such file.*cookies/i.test(stderr)) return "missing";
+  if (/could not copy.*cookie|cookies? database|database is locked/i.test(stderr)) return "locked";
+  return null;
+}
+
 export function explainError(stderr: string, signedIn = false): string {
   if (isRateLimit(stderr)) return "This site is limiting downloads from your connection. Wait a while, then try again.";
-  if (signedIn && /DPAPI|failed to decrypt|app.bound|NoneType.*decode/i.test(stderr)) {
-    return "Windows protected this browser’s cookies. Choose No browser cookies or Firefox in Settings.";
-  }
-  if (signedIn && /could not (find|copy).*cookie|cookies? database|database is locked/i.test(stderr)) {
-    return "Couldn’t read the selected browser’s cookies. Close it fully and retry, or change YouTube sign-in in Settings.";
-  }
+  const problem = signedIn ? browserProblem(stderr) : null;
+  if (problem === "protected") return "[B1] Windows protected the browser cookies. Try Firefox in Settings.";
+  if (problem === "missing") return "[B2] No sign-in profile found. Check the browser in Settings.";
+  if (problem === "locked") return "[B3] Browser cookies are locked. Close the browser fully and retry.";
   if (needsVerification(stderr)) {
     return signedIn
       ? "YouTube still needs verification. Open the video in your selected browser, complete any checks, then retry."

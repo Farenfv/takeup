@@ -37,6 +37,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run installer
+      - name: Test a fresh install on the Windows runner
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP "Takeup test install"
+          $installer = Get-Item release/Takeup-Setup-*.exe
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$target" -WindowStyle Hidden -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed" }
+          node scripts/check-package.mjs "$target"
       - name: Publish the release
         shell: bash
         env:

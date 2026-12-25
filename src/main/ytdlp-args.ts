@@ -11,7 +11,7 @@ export interface ToolPaths {
   /** A Node-compatible program. yt-dlp needs one to read YouTube's player. */
   node: string;
   browser?: BrowserChoice;
-  alternatePlayer?: boolean;
+  publicPlayer?: "android_vr" | "web_embedded,web_safari";
 }
 
 function common(tools: ToolPaths, url?: string): string[] {
@@ -19,7 +19,7 @@ function common(tools: ToolPaths, url?: string): string[] {
   if (!url || !isYouTube(url)) return args;
   const browser = browserChoice(tools.browser);
   if (browser !== "none") return [...args, "--cookies-from-browser", browser];
-  const clients = tools.alternatePlayer ? "android_vr" : "default,web_embedded";
+  const clients = tools.publicPlayer ?? "default,web_embedded";
   return [...args, "--extractor-args", `youtube:player_client=${clients}`];
 }
 
