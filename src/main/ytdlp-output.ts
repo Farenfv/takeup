@@ -69,7 +69,7 @@ export function parseLookup(json: string, url: string): Lookup {
 
 /** True when the site means "slow down", not "you can't have this". */
 export function isRateLimit(stderr: string): boolean {
-  return /confirm you.{1,3}re not a bot|HTTP Error 429|content isn.{1,3}t available, try again later/i.test(stderr);
+  return /HTTP Error 429|429 Too Many Requests|content isn.{1,3}t available, try again later/i.test(stderr);
 }
 
 const EXPLANATIONS: [RegExp, string][] = [
@@ -86,8 +86,13 @@ const EXPLANATIONS: [RegExp, string][] = [
   [/HTTP Error 403/i, "The site refused the download. Restart Takeup to get the latest fixes, then try again."],
 ];
 
-export function explainError(stderr: string): string {
+export function explainError(stderr: string, signedIn = false): string {
   if (isRateLimit(stderr)) return "This site is limiting downloads from your connection. Wait a while, then try again.";
+  if (/confirm you.{1,3}re not a bot/i.test(stderr)) {
+    return signedIn
+      ? "YouTube still needs verification. Open the video in Firefox, complete any checks, then retry."
+      : "YouTube needs verification. Sign in to YouTube in Firefox, then enable Firefox sign-in in Takeup Settings and retry.";
+  }
   const known = EXPLANATIONS.find(([pattern]) => pattern.test(stderr));
   if (known) return known[1];
   const last = stderr.split(/\r?\n/).filter((line) => line.startsWith("ERROR:")).at(-1);

@@ -83,7 +83,12 @@ test("live streams are turned away", () => {
 
 test("errors are explained in plain words", () => {
   assert.match(explainError("ERROR: [youtube] abc: Private video. Sign in"), /private/);
-  assert.ok(isRateLimit("ERROR: [youtube] abc: Sign in to confirm you’re not a bot"));
+  const verification = "ERROR: [youtube] abc: Sign in to confirm you’re not a bot";
+  assert.ok(!isRateLimit(verification));
+  assert.match(explainError(verification), /Settings/);
+  assert.match(explainError(verification, true), /complete any checks/);
+  assert.ok(isRateLimit("HTTP Error 429: Too Many Requests"));
+  assert.ok(isRateLimit("This content isn't available, try again later"));
   assert.ok(!isRateLimit("ERROR: [youtube] abc: Private video"));
   assert.equal(explainError("WARNING: x\nERROR: [site] Something odd"), "Something odd");
   assert.match(explainError("ERROR: [youtube] 000: This video is unavailable"), /no longer available/);
@@ -124,4 +129,14 @@ test("tape is never lost between the two reels", () => {
 test("the browser sign-in is only used when asked for", () => {
   assert.ok(!lookupArgs("https://x.test/v", tools).includes("--cookies-from-browser"));
   assert.equal(after(lookupArgs("https://x.test/v", { ...tools, firefoxSignIn: true }), "--cookies-from-browser"), "firefox");
+});
+
+test("public YouTube links include embedded playback for lookups and direct saves", () => {
+  const url = "https://youtu.be/example";
+  for (const args of [lookupArgs(url, tools), saveArgs({ url }, video, "out", tools)]) {
+    assert.equal(after(args, "--extractor-args"), "youtube:player_client=default,web_embedded");
+  }
+  assert.ok(!lookupArgs(url, { ...tools, firefoxSignIn: true }).includes("--extractor-args"));
+  assert.ok(!lookupArgs("https://youtube.com.example.org/v", tools).includes("--extractor-args"));
+  assert.ok(!saveArgs({ infoFile: "a.json" }, video, "out", tools).includes("--extractor-args"));
 });

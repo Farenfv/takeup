@@ -1,3 +1,4 @@
+import { isYouTube } from "./pacer.ts";
 import type { SaveChoice } from "../shared/types.ts";
 
 export const PROGRESS_TAG = "@@progress";
@@ -13,12 +14,17 @@ export interface ToolPaths {
   firefoxSignIn?: boolean;
 }
 
-function common(tools: ToolPaths): string[] {
-  return ["--ignore-config", "--encoding", "utf-8", "--no-warnings", "--js-runtimes", `node:${tools.node}`, ...(tools.firefoxSignIn ? ["--cookies-from-browser", "firefox"] : [])];
+function common(tools: ToolPaths, url?: string): string[] {
+  // Include public embedded playback in the same extraction. Keep signed-in
+  // sessions on yt-dlp's cookie-aware defaults.
+  const embedded = url && isYouTube(url) && !tools.firefoxSignIn
+    ? ["--extractor-args", "youtube:player_client=default,web_embedded"]
+    : [];
+  return ["--ignore-config", "--encoding", "utf-8", "--no-warnings", ...embedded, "--js-runtimes", `node:${tools.node}`, ...(tools.firefoxSignIn ? ["--cookies-from-browser", "firefox"] : [])];
 }
 
 export function lookupArgs(url: string, tools: ToolPaths): string[] {
-  return [...common(tools), "--dump-single-json", "--flat-playlist", "--no-playlist", "--playlist-items", "1:500", "--", url];
+  return [...common(tools, url), "--dump-single-json", "--flat-playlist", "--no-playlist", "--playlist-items", "1:500", "--", url];
 }
 
 /** `source` is the link, or a file holding what an earlier lookup already learned about it. */
@@ -26,11 +32,11 @@ export type Source = { url: string } | { infoFile: string };
 
 export function saveArgs(source: Source, choice: SaveChoice, folder: string, tools: ToolPaths): string[] {
   return [
-    ...common(tools),
+    ...common(tools, "url" in source ? source.url : undefined),
     "--no-playlist",
     "--newline",
     "--concurrent-fragments",
-    "4",
+    "1",
     "--progress",
     "--progress-template",
     `download:${PROGRESS_TAG}|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.vcodec)s|%(info.acodec)s`,

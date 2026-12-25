@@ -26,6 +26,8 @@ You can paste or drop a link anywhere in the window.
 
 ## If YouTube limits you
 
+For public links, Takeup checks YouTube’s embedded player alongside the usual playback options. Some videos only offer lower resolutions through that player. A verification request shows sign-in instructions immediately.
+
 YouTube sometimes stops answering a connection that has asked for a lot of videos. No app can prevent that, but Takeup makes it less likely. It starts YouTube downloads a few seconds apart and doesn't ask for the same details twice. If YouTube asks for a break, Takeup waits and then carries on by itself.
 
 If YouTube keeps asking you to sign in, **Settings** can use the YouTube sign-in saved in Firefox. Leave it off unless you need it, because heavy downloading while signed in can get your account restricted or banned.

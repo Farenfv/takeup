@@ -42,7 +42,7 @@ function killTree(child: ChildProcess): void {
   else child.kill("SIGKILL");
 }
 
-const failure = (stderr: string): Error => new (isRateLimit(stderr) ? RateLimited : Error)(explainError(stderr));
+const failure = (stderr: string, tools: ToolPaths): Error => new (isRateLimit(stderr) ? RateLimited : Error)(explainError(stderr, tools.firefoxSignIn));
 
 function exitCode(child: ChildProcess): Promise<number | null> {
   return new Promise((resolve, reject) => {
@@ -52,7 +52,7 @@ function exitCode(child: ChildProcess): Promise<number | null> {
 }
 
 export async function lookup(url: string, tools: ToolPaths, signal: AbortSignal): Promise<Lookup> {
-  const known = recall(url);
+  const known = tools.firefoxSignIn ? null : recall(url);
   if (known) return parseLookup(known, url);
   const child = start(tools, lookupArgs(url, tools));
   const onAbort = () => killTree(child);
@@ -64,10 +64,13 @@ export async function lookup(url: string, tools: ToolPaths, signal: AbortSignal)
   try {
     const code = await exitCode(child);
     if (signal.aborted) throw new Error("Looking up this link took too long. Try again.");
-    if (code !== 0) throw failure(errors);
+    if (code !== 0) throw failure(errors, tools);
     const json = Buffer.concat(out).toString("utf8");
     const found = parseLookup(json, url);
-    if (found.type === "single") remember(found.item.url, json);
+    if (found.type === "single" && !tools.firefoxSignIn) {
+      remember(found.item.url, json);
+      if (url !== found.item.url) remember(url, json);
+    }
     return found;
   } finally {
     signal.removeEventListener("abort", onAbort);
@@ -97,7 +100,7 @@ export function save(job: Job, folder: string, getTools: () => Promise<ToolPaths
     try {
       const tools = await getTools();
       await mkdir(workspace, { recursive: true });
-      const known = recall(job.item.url);
+      const known = tools.firefoxSignIn ? null : recall(job.item.url);
       const infoFile = path.join(workspace, "lookup.info.json");
       if (known) await writeFile(infoFile, known);
       if (stopped) throw new Error("Stopped");
@@ -113,7 +116,7 @@ export function save(job: Job, folder: string, getTools: () => Promise<ToolPaths
       });
       const code = await exitCode(child);
       if (stopped) throw new Error("Stopped");
-      if (code !== 0 || !file) throw failure(errors);
+      if (code !== 0 || !file) throw failure(errors, tools);
       const target = await freePath(folder, path.basename(file));
       await rename(path.join(workspace, path.basename(file)), target);
       return target;
